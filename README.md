@@ -1,6 +1,6 @@
 # Group Planner
 
-BMIS 235 final project by Maverick Hallett. A group calendar for friends: propose times, share one link, see who's free and who hasn't answered, lock in a time, and add it to your calendar with reminders.
+BMIS 235 final project by Zach Wilson. A group calendar for friends: propose times, share one link, see who's free and who hasn't answered, lock in a time, and add it to your calendar with reminders.
 
 ## How it's built
 - `public/` holds the pages (home page, the planner app, and the presentation slides)
