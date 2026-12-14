@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Planner · Group</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/app.html">Group Planner</a>
+    <button class="ghost small" id="share-group">Copy group link</button>
+  </header>
+
+  <div id="loading" class="muted">Loading…</div>
+  <div id="main" hidden>
+    <h1 id="g-title"></h1>
+    <p class="muted small" id="g-members-line"></p>
+    <div class="notice" id="new-note" hidden>Group created. Copy the group link and drop it in your group chat so everyone can see the plans.</div>
+
+    <h2 style="margin-top:24px">Upcoming & open plans</h2>
+    <div id="plans"></div>
+
+    <div class="card">
+      <h2>Propose a plan</h2>
+      <form id="new-plan">
+        <label for="p-title">What are we doing?</label>
+        <input type="text" id="p-title" placeholder="e.g. Poker night, Hike Tubbs Hill, Dinner" maxlength="80" required>
+        <label for="p-notes">Details <span class="muted small">(optional)</span></label>
+        <textarea id="p-notes" maxlength="300" placeholder="Where, what to bring…"></textarea>
+        <label>Possible times <span class="muted small">(add 2–5 so people can pick)</span></label>
+        <div id="options"></div>
+        <button type="button" class="ghost small" id="add-option">+ Add another time</button>
+        <label for="p-deadline">Answer by <span class="muted small">(optional, shows a countdown)</span></label>
+        <input type="datetime-local" id="p-deadline">
+        <label for="p-organizer">Your name</label>
+        <input type="text" id="p-organizer" maxlength="40" required>
+        <p class="error" id="p-error"></p>
+        <button type="submit">Create plan & get link</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Add someone to the group</h2>
+      <form id="add-member" class="row">
+        <input type="text" id="m-name" placeholder="Name" maxlength="40" required>
+        <button type="submit" class="ghost">Add</button>
+      </form>
+    </div>
+  </div>
+  <p class="error" id="fatal"></p>
+</div>
+<script src="/common.js"></script>
+<script>
+  const gid = param("g");
+  const optionsBox = document.getElementById("options");
+
+  function addOptionInput(value = "") {
+    const div = document.createElement("div");
+    div.className = "option-input";
+    div.innerHTML = `<input type="datetime-local" value="${esc(value)}"><button type="button" class="ghost small" aria-label="Remove time">✕</button>`;
+    div.querySelector("button").onclick = () => div.remove();
+    optionsBox.appendChild(div);
+  }
+  addOptionInput(); addOptionInput();
+  document.getElementById("add-option").onclick = () => addOptionInput();
+  document.getElementById("p-organizer").value = store.get("gp.name", "");
+
+  function planCard(p, group) {
+    const final = p.options.find((o) => o.id === p.final);
+    const best = p.options.find((o) => o.id === p.bestId);
+    const status = final
+      ? `<span class="badge locked">Locked in</span> <strong>${esc(fmtTime(final.start))}</strong>`
+      : `<span class="badge open">Picking a time</span> ${best ? "Best so far: " + esc(fmtTime(best.start)) : "No answers yet"}`;
+    const waiting = p.waitingOn.length
+      ? `<div class="chips">${p.waitingOn.map((n) => `<span class="chip wait">${esc(n)}</span>`).join("")}</div>`
+      : `<div class="chips"><span class="chip done">Everyone answered</span></div>`;
+    return `<a class="card plan-item" href="/plan.html?g=${esc(gid)}&p=${esc(p.id)}">
+      <h2>${esc(p.title)}</h2>
+      <p style="margin:0">${status}</p>
+      <p class="muted small" style="margin:6px 0 0">${p.responded.length} answered · organized by ${esc(p.organizer)}${p.waitingOn.length ? " · waiting on:" : ""}</p>
+      ${waiting}
+    </a>`;
+  }
+
+  async function load() {
+    try {
+      const { group, plans } = await api("/groups/" + encodeURIComponent(gid));
+      rememberGroup(group);
+      document.title = group.name + " · Group Planner";
+      document.getElementById("g-title").textContent = group.name;
+      document.getElementById("g-members-line").textContent = group.members.length
+        ? "Members: " + group.members.join(", ")
+        : "No members yet. Add people below, or they get added when they answer a plan.";
+      const visible = plans.filter((p) => {
+        const final = p.options.find((o) => o.id === p.final);
+        if (final) return !isPast(final.start);
+        return p.options.some((o) => !isPast(o.start));
+      });
+      document.getElementById("plans").innerHTML = visible.length
+        ? visible.map((p) => planCard(p, group)).join("")
+        : `<p class="muted">No plans yet. Propose one below.</p>`;
+      document.getElementById("loading").hidden = true;
+      document.getElementById("main").hidden = false;
+      if (param("new")) document.getElementById("new-note").hidden = false;
+    } catch (ex) {
+      document.getElementById("loading").hidden = true;
+      document.getElementById("fatal").textContent = ex.message;
+    }
+  }
+
+  document.getElementById("share-group").onclick = (e) =>
+    copyText(location.origin + "/group.html?g=" + gid, e.target);
+
+  document.getElementById("new-plan").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("p-error");
+    err.textContent = "";
+    const organizer = document.getElementById("p-organizer").value;
+    const options = [...optionsBox.querySelectorAll("input")].map((i) => i.value).filter(Boolean);
+    try {
+      const plan = await api(`/groups/${gid}/plans`, {
+        method: "POST",
+        body: {
+          title: document.getElementById("p-title").value,
+          notes: document.getElementById("p-notes").value,
+          deadline: document.getElementById("p-deadline").value,
+          organizer,
+          options,
+        },
+      });
+      store.set("gp.name", organizer.trim());
+      const tokens = store.get("gp.tokens", {});
+      tokens[plan.id] = plan.token;
+      store.set("gp.tokens", tokens);
+      location.href = `/plan.html?g=${gid}&p=${plan.id}&new=1`;
+    } catch (ex) {
+      err.textContent = ex.message;
+    }
+  });
+
+  document.getElementById("add-member").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("m-name");
+    try {
+      await api(`/groups/${gid}/members`, { method: "POST", body: { name: input.value } });
+      input.value = "";
+      load();
+    } catch (ex) {
+      alert(ex.message);
+    }
+  });
+
+  if (!gid) document.getElementById("fatal").textContent = "No group in this link.";
+  else load();
+</script>
+</body>
+</html>

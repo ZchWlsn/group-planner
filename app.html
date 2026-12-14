@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Planner · Start</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Group Planner</a>
+    <a href="/" class="small">About this project</a>
+  </header>
+
+  <h1>Make plans that actually happen</h1>
+  <p class="muted">Start a group for your friends, propose a few times, and share one link. Everyone taps yes / maybe / no, you see the best time and who still hasn't answered.</p>
+
+  <div class="card" id="recent-card" hidden>
+    <h2>Your groups</h2>
+    <div id="recent"></div>
+  </div>
+
+  <div class="card">
+    <h2>Start a new group</h2>
+    <form id="new-group">
+      <label for="g-name">Group name</label>
+      <input type="text" id="g-name" placeholder="e.g. The roommates, Friday crew" maxlength="60" required>
+      <label for="g-members">Who's in it? <span class="muted small">(one name per line, optional; people can add themselves later)</span></label>
+      <textarea id="g-members" placeholder="Maverick&#10;Patrick&#10;..."></textarea>
+      <p class="error" id="g-error"></p>
+      <button type="submit">Create group</button>
+    </form>
+  </div>
+</div>
+<script src="/common.js"></script>
+<script>
+  const recent = store.get("gp.groups", []);
+  if (recent.length) {
+    document.getElementById("recent-card").hidden = false;
+    document.getElementById("recent").innerHTML = recent
+      .map((g) => `<p><a href="/group.html?g=${esc(g.id)}">${esc(g.name)}</a></p>`)
+      .join("");
+  }
+  document.getElementById("new-group").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("g-error");
+    err.textContent = "";
+    try {
+      const group = await api("/groups", {
+        method: "POST",
+        body: {
+          name: document.getElementById("g-name").value,
+          members: document.getElementById("g-members").value.split("\n"),
+        },
+      });
+      rememberGroup(group);
+      location.href = "/group.html?g=" + group.id + "&new=1";
+    } catch (ex) {
+      err.textContent = ex.message;
+    }
+  });
+</script>
+</body>
+</html>

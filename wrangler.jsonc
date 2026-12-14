@@ -1,0 +1,10 @@
+{
+  "name": "group-planner",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "kv_namespaces": [
+    // Step 4 of the README: paste the ID of the KV namespace you create in Cloudflare here.
+    { "binding": "PLANS", "id": "PASTE_YOUR_KV_NAMESPACE_ID_HERE" }
+  ]
+}

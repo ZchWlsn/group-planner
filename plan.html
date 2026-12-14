@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Planner · Plan</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/app.html">Group Planner</a>
+    <a class="small" id="back" href="#">← Back to group</a>
+  </header>
+
+  <div id="loading" class="muted">Loading…</div>
+  <div id="main" hidden>
+    <h1 id="title"></h1>
+    <p class="muted" id="meta"></p>
+    <p id="notes"></p>
+
+    <div class="card" id="final-card" hidden>
+      <h2>✅ It's happening</h2>
+      <p style="font-size:1.2rem;margin:0 0 10px"><strong id="final-time"></strong></p>
+      <p id="going" class="small"></p>
+      <a class="btn" id="ics">Add to my calendar (with reminders)</a>
+      <p class="muted small">Adds the event to your phone calendar with a reminder the day before and an hour before.</p>
+    </div>
+
+    <div class="card" id="share-card">
+      <h2>Share it</h2>
+      <p class="small muted">Send this to the group chat. Nobody needs an account; they just tap and answer.</p>
+      <div class="row">
+        <button id="copy-link">Copy link</button>
+        <a class="btn ghost" id="text-link">Text it</a>
+      </div>
+    </div>
+
+    <div class="card" id="nudge-card">
+      <h2>Still waiting on</h2>
+      <div id="waiting" class="chips"></div>
+      <div class="row" style="margin-top:12px" id="nudge-row">
+        <button class="ghost" id="copy-nudge">Copy a reminder message</button>
+        <a class="btn ghost" id="text-nudge">Text a reminder</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="answer-heading">When can you make it?</h2>
+      <form id="answer-form">
+        <label for="name">Your name</label>
+        <input type="text" id="name" maxlength="40" required>
+        <table class="grid" style="margin-top:12px">
+          <tbody id="answer-rows"></tbody>
+        </table>
+        <p class="error" id="a-error"></p>
+        <button type="submit" id="save">Save my answers</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Results</h2>
+      <table class="grid">
+        <thead><tr><th>Time</th><th>Yes</th><th>Maybe</th><th>No</th><th class="who">Who's free</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+      <p class="muted small">Best time = most “yes” answers (a “maybe” counts as half). Highlighted in green.</p>
+    </div>
+
+    <div class="card" id="organizer-card" hidden>
+      <h2>Organizer: lock in a time</h2>
+      <p class="small muted">Once you lock it in, everyone sees the final time and can add it to their calendar.</p>
+      <div class="row" id="lock-buttons"></div>
+    </div>
+  </div>
+  <p class="error" id="fatal"></p>
+</div>
+<script src="/common.js"></script>
+<script>
+  const gid = param("g"), pid = param("p");
+  const planUrl = location.origin + "/plan.html?g=" + gid + "&p=" + pid;
+  document.getElementById("back").href = "/group.html?g=" + gid;
+  let state = null;
+  let myAnswers = {};
+
+  function renderAnswerRows() {
+    const rows = state.plan.options.map((o) => {
+      const a = myAnswers[o.id];
+      const btn = (val, label) =>
+        `<button type="button" class="${val} ${a === val ? "on" : ""}" data-opt="${o.id}" data-val="${val}">${label}</button>`;
+      return `<tr><td>${esc(fmtTime(o.start))}</td>
+        <td><div class="answer-btns">${btn("yes", "Yes")}${btn("maybe", "Maybe")}${btn("no", "No")}</div></td></tr>`;
+    });
+    const tbody = document.getElementById("answer-rows");
+    tbody.innerHTML = rows.join("");
+    tbody.querySelectorAll("button").forEach((b) =>
+      b.addEventListener("click", () => { myAnswers[b.dataset.opt] = b.dataset.val; renderAnswerRows(); })
+    );
+  }
+
+  function loadMyAnswers() {
+    const name = document.getElementById("name").value.trim().toLowerCase();
+    const mine = state.responses.find((r) => r.name.toLowerCase() === name);
+    myAnswers = mine ? { ...mine.answers } : {};
+    document.getElementById("save").textContent = mine ? "Update my answers" : "Save my answers";
+    renderAnswerRows();
+  }
+
+  function render() {
+    const { plan, responses, waitingOn, tally, bestId } = state;
+    document.title = plan.title + " · Group Planner";
+    document.getElementById("title").textContent = plan.title;
+    let meta = "Organized by " + plan.organizer + (state.group ? " · " + state.group.name : "");
+    if (plan.deadline && !plan.final) {
+      meta += isPast(plan.deadline) ? " · Answer deadline passed" : " · Answer by " + fmtTime(plan.deadline);
+    }
+    document.getElementById("meta").textContent = meta;
+    document.getElementById("notes").textContent = plan.notes || "";
+
+    const final = plan.options.find((o) => o.id === plan.final);
+    document.getElementById("final-card").hidden = !final;
+    document.getElementById("answer-heading").textContent = final ? "Change your answer" : "When can you make it?";
+    if (final) {
+      document.getElementById("final-time").textContent = fmtTime(final.start);
+      const t = tally.find((x) => x.id === final.id);
+      document.getElementById("going").textContent =
+        t.yes.length || t.maybe.length
+          ? "Going: " + t.yes.join(", ") + (t.maybe.length ? " · Maybe: " + t.maybe.join(", ") : "")
+          : "";
+      document.getElementById("ics").href = `/api/plans/${gid}/${pid}/ics`;
+    }
+
+    // share
+    const shareMsg = `${plan.title}: tap to say when you're free → ${planUrl}`;
+    document.getElementById("text-link").href = smsLink(final ? `${plan.title} is locked in for ${fmtTime(final.start)} → ${planUrl}` : shareMsg);
+
+    // waiting on
+    const nudgeCard = document.getElementById("nudge-card");
+    if (!state.group || state.group.members.length === 0) {
+      nudgeCard.hidden = true;
+    } else {
+      nudgeCard.hidden = false;
+      document.getElementById("waiting").innerHTML = waitingOn.length
+        ? waitingOn.map((n) => `<span class="chip wait">${esc(n)}</span>`).join("")
+        : `<span class="chip done">Everyone in the group has answered 🎉</span>`;
+      document.getElementById("nudge-row").hidden = waitingOn.length === 0;
+      const due = plan.deadline && !isPast(plan.deadline) ? ` by ${fmtTime(plan.deadline)}` : "";
+      const nudge = `${waitingOn.join(", ")}: still need your answer for ${plan.title}${due}. Takes 10 seconds → ${planUrl}`;
+      document.getElementById("copy-nudge").onclick = (e) => copyText(nudge, e.target);
+      document.getElementById("text-nudge").href = smsLink(nudge);
+    }
+
+    // results
+    document.getElementById("results").innerHTML = plan.options.map((o) => {
+      const t = tally.find((x) => x.id === o.id);
+      const cls = o.id === (plan.final || bestId) ? "best" : "";
+      return `<tr class="${cls}"><td>${esc(fmtTime(o.start))}${o.id === plan.final ? " ✅" : o.id === bestId ? " ⭐" : ""}</td>
+        <td class="count yes">${t.yes.length}</td><td class="count maybe">${t.maybe.length}</td><td class="count no">${t.no.length}</td>
+        <td class="who small">${esc(t.yes.join(", "))}${t.maybe.length ? ` <span class="muted">(maybe: ${esc(t.maybe.join(", "))})</span>` : ""}</td></tr>`;
+    }).join("") + (responses.length ? "" : `<tr><td colspan="5" class="muted">No answers yet. Be the first.</td></tr>`);
+
+    // organizer
+    const token = store.get("gp.tokens", {})[pid];
+    const orgCard = document.getElementById("organizer-card");
+    orgCard.hidden = !token;
+    if (token) {
+      const box = document.getElementById("lock-buttons");
+      box.innerHTML = plan.options.map((o) =>
+        `<button class="${o.id === plan.final ? "" : "ghost"} small" data-opt="${o.id}">${esc(fmtTime(o.start))}${o.id === bestId ? " ⭐" : ""}</button>`
+      ).join("") + (plan.final ? `<button class="ghost small" data-opt="">Unlock</button>` : "");
+      box.querySelectorAll("button").forEach((b) =>
+        b.addEventListener("click", async () => {
+          try {
+            await api(`/plans/${gid}/${pid}/lock`, { method: "POST", body: { token, optionId: b.dataset.opt || null } });
+            await load();
+          } catch (ex) { alert(ex.message); }
+        })
+      );
+    }
+  }
+
+  async function load() {
+    try {
+      state = await api(`/plans/${encodeURIComponent(gid)}/${encodeURIComponent(pid)}`);
+      if (state.group) rememberGroup(state.group);
+      render();
+      loadMyAnswers();
+      document.getElementById("loading").hidden = true;
+      document.getElementById("main").hidden = false;
+    } catch (ex) {
+      document.getElementById("loading").hidden = true;
+      document.getElementById("fatal").textContent = ex.message;
+    }
+  }
+
+  document.getElementById("name").value = store.get("gp.name", "");
+  document.getElementById("name").addEventListener("change", loadMyAnswers);
+  document.getElementById("copy-link").onclick = (e) => copyText(planUrl, e.target);
+
+  document.getElementById("answer-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("a-error");
+    err.textContent = "";
+    const name = document.getElementById("name").value;
+    try {
+      await api(`/plans/${gid}/${pid}/respond`, { method: "POST", body: { name, answers: myAnswers } });
+      store.set("gp.name", name.trim());
+      await load();
+      err.style.color = "var(--yes)";
+      err.textContent = "Saved. Thanks!";
+      setTimeout(() => { err.textContent = ""; err.style.color = ""; }, 2500);
+    } catch (ex) {
+      err.textContent = ex.message;
+    }
+  });
+
+  if (!gid || !pid) document.getElementById("fatal").textContent = "This link is missing the plan.";
+  else load();
+</script>
+</body>
+</html>

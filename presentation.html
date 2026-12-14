@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maverick Hallett · Group Planner</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; }
+    .slide { max-width: 1100px; width: 100%; margin: 0 auto; padding: 40px 32px; }
+    .slide h1 { font-size: 2.6rem; margin-bottom: 4px; }
+    .slide .sub { color: var(--muted); font-size: 1.1rem; margin: 0 0 36px; }
+    .cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 32px; align-items: stretch; }
+    .problem { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; font-size: 1.15rem; }
+    .problem h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .problem p { margin: 0 0 16px; }
+    .problem strong { display: block; font-size: 0.95rem; }
+    .cards { display: grid; gap: 20px; }
+    .big-card {
+      display: block; text-decoration: none; color: var(--ink); background: var(--card);
+      border: 2px solid var(--line); border-radius: 16px; padding: 28px; transition: border-color .15s, transform .15s;
+    }
+    .big-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .big-card .label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 700; }
+    .big-card .title { font-size: 1.6rem; font-weight: 700; margin: 6px 0; }
+    .big-card .desc { color: var(--muted); }
+    @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="slide">
+  <h1>Maverick Hallett</h1>
+  <p class="sub">BMIS 235 Final · Group Planner</p>
+  <div class="cols">
+    <!-- Keep these the same as the three lines on your home page. -->
+    <div class="problem">
+      <h2>The problem</h2>
+      <p><strong>The problem</strong><span class="todo">[same line as your home page]</span></p>
+      <p><strong>How I found it</strong><span class="todo">[same line as your home page]</span></p>
+      <p><strong>What “fixed” looks like</strong><span class="todo">[same line as your home page]</span></p>
+    </div>
+    <div class="cards">
+      <a class="big-card" href="/app.html" target="_blank" rel="noopener">
+        <div class="label">The solution</div>
+        <div class="title">Group Planner →</div>
+        <div class="desc">One link: pick a time, see who hasn't answered, lock it in.</div>
+      </a>
+      <a class="big-card" href="/takeaways.html">
+        <div class="label">Takeaways</div>
+        <div class="title">What I learned →</div>
+        <div class="desc">My biggest lesson and the hardest part.</div>
+      </a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

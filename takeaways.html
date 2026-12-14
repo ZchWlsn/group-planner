@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Takeaways · Maverick Hallett</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; }
+    .slide { max-width: 1100px; width: 100%; margin: 0 auto; padding: 40px 32px; }
+    .slide h1 { font-size: 2.4rem; }
+    .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 24px; }
+    .three .card { font-size: 1.1rem; padding: 24px; border-radius: 16px; }
+    .three h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+    @media (max-width: 800px) { .three { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="slide">
+  <a href="/presentation.html">← Back</a>
+  <h1>Takeaways</h1>
+  <!-- Your own reflections: keep each to one or two short sentences you can say out loud. -->
+  <div class="three">
+    <div class="card"><h2>What this made me think</h2><p><span class="todo">[your thought]</span></p></div>
+    <div class="card"><h2>Biggest lesson</h2><p><span class="todo">[your lesson]</span></p></div>
+    <div class="card"><h2>Hardest part & how I got through it</h2><p><span class="todo">[your answer]</span></p></div>
+  </div>
+</div>
+</body>
+</html>
